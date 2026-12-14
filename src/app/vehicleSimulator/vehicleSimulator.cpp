@@ -21,11 +21,11 @@ VehicleSimulator::VehicleSimulator(unsigned int seed):
         batteryVoltageHV(48.0), batterySOC(80), batteryTemperatureHV(25.0)
 {};
 
-void VehicleSimulator::update(std::chrono::seconds time) {
+void VehicleSimulator::update(std::chrono::milliseconds time) noexcept{
     
     // Temporary variables for the simulation formulas
     
-    double targetSpeed, airFriction, consumption;
+    float targetSpeed, airFriction, consumption;
     
     // Smooth the acceleration change over a few seconds
     
@@ -40,11 +40,11 @@ void VehicleSimulator::update(std::chrono::seconds time) {
     
     acceleration += (targetAcceleration-acceleration) * 0.03;
     if (acceleration > 2.0) {
-        throttle = std::clamp(acceleration, 0.0, 100.0);
+        throttle = std::clamp(acceleration, 0.0f, 100.0f);
         brake = 0;
     } else if(acceleration < -2.0){
         throttle = 0;
-        brake = std::clamp(std::abs(acceleration), 0.0, 100.0);
+        brake = std::clamp(std::abs(acceleration), 0.0f, 100.0f);
     }else{
         throttle = 0;
         brake = 0;
@@ -55,7 +55,7 @@ void VehicleSimulator::update(std::chrono::seconds time) {
     airFriction = speed * 0.15;
     targetSpeed = (throttle * 2.7) - (brake * 0.08) - airFriction;
     speed += (targetSpeed - speed) * 0.08;
-    speed = std::clamp(speed, 0.0, 270.0);
+    speed = std::clamp(speed, 0.0f, 270.0f);
     
     // Gearbox
     if(speed == 0){
@@ -77,7 +77,7 @@ void VehicleSimulator::update(std::chrono::seconds time) {
         gear = 5;
         rpm =  1500 + (speed * gearRatios[gear]);
     }
-    rpm = std::clamp(rpm, 600.0, 7000.0);
+    rpm = std::clamp(rpm, 600.0f, 7000.0f);
     
     // Fuel consumption
     
@@ -90,16 +90,16 @@ void VehicleSimulator::update(std::chrono::seconds time) {
     else {
         consumption = 0.5 + (rpm * 0.001) + (throttle * 0.004);
     }
-    double kmStep = (speed / 3600) * time.count();
-    double litersUsed = consumption * 0.0004 * time.count();   // ~7 L/100km at cruising speed
+    float kmStep = (speed / 3600) * (time.count()/1000);
+    float litersUsed = consumption * 0.0004 * (time.count()/1000);   // ~7 L/100km at cruising speed
     kmDriven += kmStep;
     fuelConsumption += litersUsed;
     efficiency = kmDriven > 0.1 ? (fuelConsumption / kmDriven) * 100 : 0.0;
-    efficiency = std::clamp(efficiency, 0.0, 35.0);
+    efficiency = std::clamp(efficiency, 0.0f, 35.0f);
     instantConsumption = kmStep > 0.0 ? (litersUsed / kmStep) * 100 : 0.0;   // L/100km in this step
-    instantConsumption = std::clamp(instantConsumption, 0.0, 30.0);
+    instantConsumption = std::clamp(instantConsumption, 0.0f, 30.0f);
     fuelLevel -= litersUsed;
-    fuelLevel = std::clamp(fuelLevel, 0.0, 45.0);
+    fuelLevel = std::clamp(fuelLevel, 0.0f, 45.0f);
 
     // Other critical variables
 
@@ -117,9 +117,9 @@ void VehicleSimulator::update(std::chrono::seconds time) {
     }
     batteryVoltageLV = (alternatorFault ? 9.5 : 13.0) + noise(generator) * 0.05;
     batteryVoltageHV += (((brake * 0.98) - (throttle * 0.05)) - batteryVoltageHV) * 0.0008 + noise(generator) * 0.00005 + rpm * 0.000003;
-    batteryVoltageHV = std::clamp(batteryVoltageHV, 42.0, 54.0);
+    batteryVoltageHV = std::clamp(batteryVoltageHV, 42.0f, 54.0f);
     batterySOC += (((brake * 0.98) - (throttle * 0.0005) + (batteryVoltageHV * 0.05)) - batterySOC) * 0.008 + noise(generator) * 0.05 + rpm * 0.000006;
-    batterySOC = std::clamp(batterySOC, 0.0, 100.0);
+    batterySOC = std::clamp(batterySOC, 0.0f, 100.0f);
     if (brake > 10.0 && speed > 20.0) {
         batteryTemperatureHV += ((40 + (batteryVoltageHV * 0.02) + (batterySOC * 0.03))-batteryTemperatureHV) * 0.08 + noise(generator) * 0.05;
     } else if(throttle > 10){
@@ -127,86 +127,52 @@ void VehicleSimulator::update(std::chrono::seconds time) {
     }else{
         batteryTemperatureHV += ((40 + (batteryVoltageHV * 0.02) + (batterySOC * 0.03))-batteryTemperatureHV) * 0.08 - noise(generator) * 0.5; 
     }
-    batteryTemperatureHV = std::clamp(batteryTemperatureHV, -20.0, 60.0);
+    batteryTemperatureHV = std::clamp(batteryTemperatureHV, -20.0f, 60.0f);
 }
 
-double VehicleSimulator::getAcceleration() const {
-    return acceleration;
-}
+float VehicleSimulator::getAcceleration() const noexcept{ return acceleration; }
 
-double VehicleSimulator::getSpeed() const{
-    return speed;
-}
+float VehicleSimulator::getSpeed() const noexcept{ return speed; }
 
-double VehicleSimulator::getRPM() const{
-    return rpm;
-}
+float VehicleSimulator::getRPM() const noexcept{ return rpm; }
 
-double VehicleSimulator::getThrottle() const{
-    return  throttle;
-}
+float VehicleSimulator::getThrottle() const noexcept{ return  throttle; }
 
-double VehicleSimulator::getBrake() const{
-    return brake;
-}
+float VehicleSimulator::getBrake() const noexcept{ return brake; }
 
-int VehicleSimulator::getGear() const{
-    return gear;
-}
+int VehicleSimulator::getGear() const noexcept{ return gear; }
 
-double VehicleSimulator::getEngineTemperature() const{
-    return engineTemperature;
-}
+float VehicleSimulator::getEngineTemperature() const noexcept{ return engineTemperature; }
 
-double VehicleSimulator::getElectricMotorTemperature() const{
-    return MotorTemperature;
-}
+float VehicleSimulator::getElectricMotorTemperature() const noexcept{ return MotorTemperature; }
 
-double VehicleSimulator::getOilPressure() const{
-    return oilPressure;
-}
+float VehicleSimulator::getOilPressure() const noexcept{ return oilPressure; }
 
-double VehicleSimulator::getFuelLevel() const{
-    return fuelLevel;
-}
+float VehicleSimulator::getFuelLevel() const noexcept{ return fuelLevel; }
 
-double VehicleSimulator::getGasConsumption() const {
-    return fuelConsumption;
-}
+float VehicleSimulator::getGasConsumption() const noexcept{ return fuelConsumption; }
 
+float VehicleSimulator::getFuelConsumption() const noexcept{ return fuelConsumption; }
 
-double VehicleSimulator::getFuelConsumption() const{
-    return fuelConsumption;
-}
+float VehicleSimulator::getInstantConsumption() const noexcept{ return instantConsumption; }
 
-double VehicleSimulator::getInstantConsumption() const{
-    return instantConsumption;
-}
+float VehicleSimulator::getInverterTemperature() const noexcept{ return inverterTemperature; }
 
-double VehicleSimulator::getInverterTemperature() const{
-    return inverterTemperature;
-}
+float VehicleSimulator::getBatteryVoltageLV() const noexcept{ return batteryVoltageLV; }
 
-double VehicleSimulator::getBatteryVoltageLV() const{
-    return batteryVoltageLV;
-}
+float VehicleSimulator::getBatteryVoltageHV() const noexcept{ return batteryVoltageHV; }
 
-double VehicleSimulator::getBatteryVoltageHV() const{
-    return batteryVoltageHV;
-}
+float VehicleSimulator::getBatterySOC() const noexcept{ return batterySOC; }
 
-double VehicleSimulator::getBatterySOC() const{
-    return batterySOC;
-}
+float VehicleSimulator::getBatteryTemperature() const noexcept{ return batteryTemperatureHV; }
 
-double VehicleSimulator::getBatteryTemperature() const{
-    return batteryTemperatureHV;
-}
+float VehicleSimulator::getDistance() const noexcept{ return kmDriven; }
 
-double VehicleSimulator::getDistance() const{
-    return kmDriven;
-}
+float VehicleSimulator::getEfficiency() const noexcept{ return efficiency; }
 
-double VehicleSimulator::getEfficiency() const{
-    return efficiency;
+[[nodiscard]] std::vector<float> VehicleSimulator::getSensors() const noexcept{
+    return {getSpeed(), getRPM(), getThrottle(), getBrake(), (float)getGear(), getEngineTemperature(), 
+        getElectricMotorTemperature(), getOilPressure(), getFuelLevel(), getFuelConsumption(),
+        getInstantConsumption(), getInverterTemperature(), getBatteryVoltageLV(), getBatteryVoltageHV(),
+        getBatterySOC(), getBatteryTemperature()};
 }
